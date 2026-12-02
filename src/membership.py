@@ -269,12 +269,43 @@ def strip_count_line(text: str) -> str:
     ・★生成が自分で書いてもうた数の行（実例「（10月・2通目や）」2026-10-25 Junkoさん）を消してから、
       仕組みの正しい一行を足すため。"""
     import re as _re
-    t = str(text or "").rstrip()
+    t = _strip_quota_talk(str(text or "")).rstrip()
     while True:
         t2 = _re.sub(r"\s*（[^（）\n]*\d+\s*通目[^（）\n]*）\s*$", "", t)
         if t2 == t:
             return t
         t = t2.rstrip()
+
+
+# ★★★2026-12-03：「枠を使い切った」「次の相談は◯日から」の文も、履歴と生成の両方から外す。
+#   実害（ふーかさん）：11/30に月詠みの10通目で LIMIT_NOTICE が付いた。その夜に潮暦（上限なし）へ移った。
+#   ★ところが控えに残った「今月の相談枠は、これで使い切りや…次の相談は12月8日の更新日から」を
+#     生成が真似して、12/1・12/2の返信の本文に自分で書いた。し放題の人に「8日まで待て」と二回送っとる。
+#   ★★「◯通目」の括弧と同じ理屈や。枠の話は仕組みが足す。生成には書かせんし、見せもせん。
+#     枠を使い切る回は、このあと limit_notice が正しい一行を足し直す。
+_QUOTA_TALK_RES = (
+    r"相談(?:の)?枠[^\n]*使い切",
+    r"次(?:の相談)?(?:は|、)[^\n]{0,12}(?:更新日|\d+月\d+日|\d+日)[^\n]{0,8}(?:から|に待っ)",
+    r"「週の一手」は、(?:このあとも|その間も)",
+    r"\d+日になったら",
+    r"^\s*ほんで一つ言うとく。?\s*$",
+    r"更新日(?:まで|に)[^\n]{0,20}(?:待っ|続きから)",
+)
+
+
+def _strip_quota_talk(text: str) -> str:
+    import re as _re
+    out = []
+    for line in str(text or "").split("\n"):
+        if any(_re.search(p, line) for p in _QUOTA_TALK_RES):
+            # ★同じ行に別の話が続いとる時は、枠の文だけ落とす（句点で割って残りを活かす）
+            keep = [s for s in _re.split(r"(?<=。)", line)
+                    if s.strip() and not any(_re.search(p, s) for p in _QUOTA_TALK_RES)]
+            if keep:
+                out.append("".join(keep))
+            continue
+        out.append(line)
+    return _re.sub(r"\n{3,}", "\n\n", "\n".join(out))
 
 
 def limit_notice(st: dict) -> str:
