@@ -469,3 +469,13 @@ def test_reply_without_url_when_switched_off(monkeypatch):
     assert "http" not in out and "下のリンク" not in out and "プロフィールのリンク" in out
     monkeypatch.setattr(rp, "load_config", lambda: {"replies": {}})
     assert rp._attach_url() is True
+
+
+def test_reply_shapes_rotate():
+    """2026-12-06：返信の形は続けて同じにならん。どの形でも二語と引きの指示は付く。"""
+    from src import replies as rp
+    rp._shape_i = None
+    seen = [rp._next_shape() for _ in range(len(rp._SHAPES) * 2)]
+    assert all(seen[i] != seen[i + 1] for i in range(len(seen) - 1))
+    assert len(set(seen)) == len(rp._SHAPES)
+    assert all("無料鑑定" in s and "生年月日" in s and "引き" in s for s in seen)
