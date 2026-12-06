@@ -136,6 +136,16 @@ def _draft_reply(reply_text: str, username: str, is_lead: bool,
                "★★もし投稿に①②③のような選択肢があって、相手が番号だけ書いとるんやったら、"
                "【その番号が指す中身】を投稿から読み取って返すこと。"
                "★番号を取り違えたら、まるきり別の人の話を返すことになる。\n\n")
+    # ★★★2026-12-06（店主の指示）：返信にURLを付けるのをやめる（config の replies.attach_diag_url）。
+    #   10/24頃から閲覧数が落ち始め、11/2に底を打って戻らん。同じ時期に、URL入りの返信が
+    #   週468件（1日最大144件）出とった。★原因と決まったわけやない。止めて戻るかを見るための変更や。
+    #   ★URLを付けん回は、案内の場所を「プロフィールのリンク」と言葉で示す。
+    #     config の指示文は「下のリンクから」と書かせる作りやから、ここで上書きする。
+    attach = _attach_url()
+    if is_lead and not attach:
+        intent += ("\n\n【最優先の変更】この返信にURLは付かん。★「下のリンク」とは書かんこと。"
+                   "案内は「プロフィールのリンクから無料鑑定のページを開いて、"
+                   "二人の生年月日を入れてみ」のように、場所を言葉で示す。URLそのものも書かん。")
     user = (
         f"オファー文脈: {profile.get('offer','')}\n\n"
         f"{ctx}"
@@ -168,9 +178,11 @@ def _draft_reply(reply_text: str, username: str, is_lead: bool,
         text = _clean_reply(complete(
             system + "\n\n【厳重注意】★【生年月日】の一語を必ず入れること。"
                      "入れんかったら、読んだ人は何をしたらええか分からんで手が止まる。"
-                     "下のリンクから無料鑑定のページを開いて、自分と彼の生年月日を入力すると、"
+                     + ("下のリンク" if attach else "プロフィールのリンク") +
+                     "から無料鑑定のページを開いて、自分と彼の生年月日を入力すると、"
                      "彼の性質や二人の相性を見られる、と短く伝える。"
-                     "★URLは書かんでええ（仕組みの側が末尾に付ける）。"
+                     + ("★URLは書かんでええ（仕組みの側が末尾に付ける）。" if attach
+                        else "★URLは書かん。「下のリンク」とも書かん。") +
                      "生年月日をコメント欄やDMへ送るように案内しない。",
             user, model=REPLY_MODEL, max_tokens=200, temperature=0.9))
         if "生年月日" not in text:
@@ -192,9 +204,26 @@ def _draft_reply(reply_text: str, username: str, is_lead: bool,
             print(f"[replies] 作り直しても取り違えが直らん。★この一件は送らん（次の巡回で拾い直す）")
             return ""
     text = strip_ai_leak(text)
-    if is_lead:
+    if is_lead and attach:
         text = _append_diag_url(text, profile, src=_diag_src(post_id))
+    elif not attach:
+        text = _strip_urls(text)
     return text
+
+
+def _attach_url() -> bool:
+    """返信の末尾に診断URLを付けるか（config の replies.attach_diag_url。無ければ付ける）。"""
+    try:
+        return bool(load_config()["replies"].get("attach_diag_url", True))
+    except Exception:
+        return True
+
+
+def _strip_urls(text: str) -> str:
+    """URLを付けん設定の時に、生成が書いてもうたURLと「下のリンク」を落とす。"""
+    t = re.sub(r"https?://\S+", "", str(text or ""))
+    t = t.replace("下のリンク", "プロフィールのリンク")
+    return re.sub(r"\n{3,}", "\n\n", t).strip()
 
 
 # ★★★2026-09-24（店主の判断）：誘導する回は、診断のURLをこっちで必ず付ける。

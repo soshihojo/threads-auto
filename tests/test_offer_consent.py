@@ -458,3 +458,14 @@ def test_diag_url_carries_the_post_tag(monkeypatch):
     assert tag.startswith("cr") and len(tag) <= 16 and tag.endswith("456789012345678"[-12:])
     # 投稿IDが分からん時は、今まで通り cr だけ
     assert rp._diag_src("") == "cr"
+
+
+def test_reply_without_url_when_switched_off(monkeypatch):
+    """2026-12-06：replies.attach_diag_url が false の時は、返信にURLを付けず、「下のリンク」も残さん。"""
+    from src import replies as rp
+    monkeypatch.setattr(rp, "load_config", lambda: {"replies": {"attach_diag_url": False}})
+    assert rp._attach_url() is False
+    out = rp._strip_urls("彼は慎重な人や。下のリンクから生年月日を入れてみ。\nhttps://example.test/shindan?a=cr1")
+    assert "http" not in out and "下のリンク" not in out and "プロフィールのリンク" in out
+    monkeypatch.setattr(rp, "load_config", lambda: {"replies": {}})
+    assert rp._attach_url() is True
