@@ -148,10 +148,12 @@ jobs:
   #   ★椿の replies とは別のジョブ・別のコード（src/kasumi/threads_replies.py）。文面も宛先も混ざらん。
   #   ★1回12件まで・返信どうしは35〜65秒あける・1日200件で止める（Threadsの上限は24時間で250件）。
   #   ★つらさの強いコメントには自動で返さず、Chatworkで店主に知らせる。
+  # ★★★2026-12-06（店主の指示）：このジョブを止めた。再開する時は、下の if を
+  #     `if: ${{ !cancelled() }}` に戻すだけでええ（中身は消してへん）。
   kasumi-replies:
     runs-on: ubuntu-latest
     needs: run-due
-    if: ${{ !cancelled() }}
+    if: ${{ false }}
     timeout-minutes: 20
     concurrency:
       group: kasumi-replies
